@@ -1,24 +1,13 @@
 // タイムライン．縦＝日付，横＝6:30〜23:30 を画面幅に圧縮（横スクロールなし）．
 // ポインタ操作は pointer events で実装し，マウス・タッチ・ペンを同じコードで扱う．
-import { Fragment, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { Bar, Day, Period } from '../core/types';
 import type { NgRange } from '../core/shifts';
-import { DOW, SHOP, SLOTS } from '../core/constants';
+import { DOW, SHOP } from '../core/constants';
 import { clamp, fmtH, pct, toHM } from '../core/time';
 import { isWeekendLike } from '../core/period';
 import { barMinutes, overlapsNg } from '../core/shifts';
-
-type Mode = 'create' | 'rl' | 'rr' | 'tap';
-interface Drag {
-  key: string;
-  mode: Mode;
-  bar?: string;    // リサイズ中のバー
-  a: number;       // 押した位置のスロット
-  b: number;       // 現在のスロット
-  pid: number;
-  x0: number;
-  moved: boolean;
-}
+import { useTrackDrag } from './useTrackDrag';
 
 interface Props {
   period: Period;
@@ -34,67 +23,12 @@ interface Props {
   renderPanel: (d: Day, i: number) => ReactNode;
 }
 
-const TICKS = Array.from({ length: 17 }, (_, i) => i + 7);   // 7〜23時
-
-function rangeOf(d: Drag, bars: Bar[]): [number, number] | null {
-  const { open, step } = SHOP;
-  if (d.mode === 'create') {
-    const a = Math.min(d.a, d.b), b = Math.max(d.a, d.b);
-    return [open + a * step, open + (b + 1) * step];
-  }
-  const bar = bars.find(x => x.id === d.bar);
-  if (!bar) return null;
-  if (d.mode === 'rl') {
-    const es = (bar.end - open) / step;
-    return [open + clamp(d.b, 0, es - 1) * step, bar.end];
-  }
-  const ss = (bar.start - open) / step;
-  return [bar.start, open + (clamp(d.b, ss, SLOTS - 1) + 1) * step];
-}
+export const TICKS = Array.from({ length: 17 }, (_, i) => i + 7);   // 7〜23時
 
 export function Timeline(p: Props) {
-  const tracks = useRef<Record<string, HTMLDivElement | null>>({});
-  const dragRef = useRef<Drag | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const put = (v: Drag | null) => { dragRef.current = v; setDrag(v); };
-
-  const slotAt = (key: string, x: number) => {
-    const el = tracks.current[key];
-    if (!el) return 0;
-    const r = el.getBoundingClientRect();
-    return clamp(Math.floor((x - r.left) / r.width * SLOTS), 0, SLOTS - 1);
-  };
-
-  const onDown = (e: PointerEvent<HTMLDivElement>, d: Day) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const t = e.target as HTMLElement;
-    const role = t.dataset.role;
-    if (role === 'del') return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const base = { key: d.key, pid: e.pointerId, x0: e.clientX, moved: false, a: 0, b: 0 };
-    if (p.offDays[d.key]) { put({ ...base, mode: 'tap' }); return; }
-    const s = slotAt(d.key, e.clientX);
-    if (role === 'hl' || role === 'hr') put({ ...base, mode: role === 'hl' ? 'rl' : 'rr', bar: t.dataset.bar, a: s, b: s });
-    else if (role === 'bar') put({ ...base, mode: 'tap' });
-    else put({ ...base, mode: 'create', a: s, b: s });
-  };
-
-  const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    const dr = dragRef.current;
-    if (!dr || dr.pid !== e.pointerId || dr.mode === 'tap') return;
-    const s = slotAt(dr.key, e.clientX);
-    const moved = dr.moved || Math.abs(e.clientX - dr.x0) > 5;
-    if (s !== dr.b || moved !== dr.moved) put({ ...dr, b: s, moved });
-  };
-
-  const onUp = (e: PointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d || d.pid !== e.pointerId) return;
-    put(null);
-    if (!d.moved) { p.onToggleOpen(d.key); return; }
-    const r = rangeOf(d, p.shifts[d.key] || []);
-    if (r && r[1] > r[0]) p.onCommit(d.key, r, d.mode === 'create' ? undefined : d.bar);
-  };
+  const { trackProps, previewOf } = useTrackDrag({
+    barsOf: k => p.shifts[k] || [], locked: k => !!p.offDays[k], onTap: p.onToggleOpen, onCommit: p.onCommit,
+  });
 
   return (
     <section className="tl" id="timeline" aria-label="タイムライン">
@@ -116,8 +50,7 @@ export function Timeline(p: Props) {
           const bars = p.shifts[d.key] || [];
           const ng = p.ngMap[d.dow] || [];
           const dm = off ? 0 : barMinutes(bars);
-          const dragging = !!drag && drag.key === d.key && drag.moved && drag.mode !== 'tap';
-          const pr = dragging ? rangeOf(drag!, bars) : null;
+          const { range: pr, hide } = previewOf(d.key);
           const cls = ['tl__row',
             isWeekendLike(d) ? 'is-we' : '',
             (d.dow === 0 || d.hol) ? 'is-sun' : '',
@@ -135,16 +68,14 @@ export function Timeline(p: Props) {
                   {d.hol && <span className="tl__hol" />}
                 </button>
 
-                <div className="tl__track" ref={el => { tracks.current[d.key] = el; }}
-                  onPointerDown={e => onDown(e, d)} onPointerMove={onMove}
-                  onPointerUp={onUp} onPointerCancel={() => put(null)}>
+                <div className="tl__track" {...trackProps(d.key)}>
                   {ng.map((n, j) => {
                     const l = pct(Math.max(n.s, SHOP.open)), r = pct(Math.min(n.e, SHOP.close));
                     if (r <= l) return null;
                     return <div key={j} className="tl__ng" style={{ left: l + '%', width: (r - l) + '%' }} />;
                   })}
                   {bars.map(b => {
-                    if (dragging && drag!.bar === b.id) return null;
+                    if (hide === b.id) return null;
                     const bad = overlapsNg(b, ng);
                     return (
                       <div key={b.id} data-role="bar" data-bar={b.id}
