@@ -38,6 +38,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;   // サーバー版の API は必ずネットへ（端末に残さない）
 
   // ページ本体：更新をすぐ反映するためネットを先に試し，つながらない・遅いときはキャッシュを返す
   if (req.mode === 'navigate') {
