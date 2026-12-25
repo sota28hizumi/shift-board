@@ -1,4 +1,4 @@
-import { SHOP, SPAN } from './constants';
+import { SHOP, SPAN } from './constants.ts';
 
 export const pad2 = (n: number) => String(n).padStart(2, '0');
 export const toHM = (m: number) => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);

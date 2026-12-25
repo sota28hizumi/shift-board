@@ -1,10 +1,10 @@
 // 状態JSON（version 3）の読み書き．Artifact 版と同じスキーマなので相互に貼り戻せる．
 // v1（pay なし）/ v2（交通費が1日あたり定額）は既定の給料設定で補う．
-import type { AppState, Bar, FixedNg, PayInput } from './types';
-import { DEFAULT_NG, DEFAULT_PAY, SCHEMA_VERSION } from './constants';
-import { clamp, fromHM, snap, toHM, uid } from './time';
-import { defaultPeriod } from './period';
-import { normalize } from './shifts';
+import type { AppState, Bar, FixedNg, PayInput } from './types.ts';
+import { DEFAULT_NG, DEFAULT_PAY, SCHEMA_VERSION } from './constants.ts';
+import { clamp, fromHM, snap, toHM, uid } from './time.ts';
+import { defaultPeriod } from './period.ts';
+import { normalize } from './shifts.ts';
 
 export function initialState(today: Date = new Date()): AppState {
   return {

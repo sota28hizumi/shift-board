@@ -1,8 +1,8 @@
 // 合計時間・出勤日数・給料見込みの計算．
-import type { Bar, Day, PayInput, Period } from './types';
-import { SHOP } from './constants';
-import { otherHalf, periodDays } from './period';
-import { barMinutes } from './shifts';
+import type { Bar, Day, PayInput, Period } from './types.ts';
+import { SHOP } from './constants.ts';
+import { otherHalf, periodDays } from './period.ts';
+import { barMinutes } from './shifts.ts';
 
 type Shifts = Record<string, Bar[]>;
 type Off = Record<string, boolean>;

@@ -1,7 +1,7 @@
 // 希望バーの操作（純粋関数）．
-import type { Bar, Day, FixedNg } from './types';
-import { fromHM, uid } from './time';
-import { isWeekendLike } from './period';
+import type { Bar, Day, FixedNg } from './types.ts';
+import { fromHM, uid } from './time.ts';
+import { isWeekendLike } from './period.ts';
 
 /** 重なり・隣接をまとめて開始順に並べる */
 export function normalize(list: Bar[]): Bar[] {

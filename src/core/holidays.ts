@@ -1,6 +1,6 @@
 // 祝日：固定日＋ハッピーマンデー＋春分秋分の近似式＋振替休日＋国民の休日．
 // 年ごとのテーブルは持たず，外部 API にも依存しない．
-import { pad2 } from './time';
+import { pad2 } from './time.ts';
 
 export const dkey = (d: Date) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 

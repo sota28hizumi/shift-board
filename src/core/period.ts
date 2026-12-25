@@ -1,5 +1,5 @@
-import type { Day, Period } from './types';
-import { dkey, jpHolidays } from './holidays';
+import type { Day, Period } from './types.ts';
+import { dkey, jpHolidays } from './holidays.ts';
 
 /** 提出は1ヶ月前なので，初期表示は「今日の半月＋1ヶ月」 */
 export function defaultPeriod(today: Date = new Date()): Period {
