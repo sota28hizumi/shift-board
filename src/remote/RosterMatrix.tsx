@@ -2,7 +2,7 @@
 import type { Day, Period } from '../core/types';
 import { DOW } from '../core/constants';
 import { fmtH, pct, toHM } from '../core/time';
-import { within, type Range } from '../core/roster';
+import { headcount, needOf, shortages, within, type Range } from '../core/roster';
 import type { Board } from './api';
 
 /** 17:00–22:30 → 17–22:30（マスが狭いので 00 分は省く） */
@@ -13,6 +13,11 @@ export function RosterMatrix({ period, days, board, selected, onSelect }: {
   period: Period; days: Day[]; board: Board; selected: string; onSelect: (key: string) => void;
 }) {
   const heads = days.map(d => board.members.filter(m => board.assignments[m.id]?.[d.key]?.length).length);
+  // 必要人数に届いていない時間の合計（分）．設定がない日は null
+  const lacks = days.map(d => {
+    const need = needOf(board.needs, d);
+    return need.some(n => n) ? shortages(headcount(board.members.map(m => board.assignments[m.id]?.[d.key] ?? [])), need) : null;
+  });
   const dayCls = (d: Day) => (d.dow === 0 || d.hol ? ' is-sun' : d.dow === 6 ? ' is-sat' : '') + (d.key === selected ? ' is-on' : '');
   return (
     <div className="mx" tabIndex={0} role="region" aria-label="半月のシフト表">
@@ -66,6 +71,21 @@ export function RosterMatrix({ period, days, board, selected, onSelect }: {
             {days.map((d, i) => <td key={d.key} className={'mx__head' + dayCls(d) + (heads[i] ? '' : ' is-zero')}>{heads[i]}</td>)}
             <td className="mx__sum" />
           </tr>
+          {lacks.some(l => l) && (
+            <tr>
+              <th scope="row" className="mx__name">足りない時間</th>
+              {days.map((d, i) => {
+                const l = lacks[i], min = l?.reduce((a, x) => a + x.end - x.start, 0) ?? 0;
+                return (
+                  <td key={d.key} className={'mx__lack' + dayCls(d) + (min ? ' is-short' : '')} onClick={() => onSelect(d.key)}
+                    title={l?.map(x => toHM(x.start) + '–' + toHM(x.end) + ' あと' + x.lack + '人').join('、')}>
+                    {!l ? <span className="sr">設定なし</span> : min ? fmtH(min) + 'h' : <><span aria-hidden="true">✓</span><span className="sr">足りている</span></>}
+                  </td>
+                );
+              })}
+              <td className="mx__sum" />
+            </tr>
+          )}
         </tfoot>
       </table>
     </div>

@@ -621,3 +621,30 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .pay2 tr { border-bottom: 1px solid var(--line); }
 .pay2__sum td { font-size: var(--font-size-18); color: var(--money); }
 .pay2 thead .is-fixed, .pay2__sum .is-fixed { color: var(--fixed-text); }
+
+/* ── 必要人数（社員） ───────────────────────────────── */
+.mx__lack { height: 2.25rem; text-align: center; font-family: var(--font-family-mono); font-size: var(--font-size-14); color: var(--ink-2); border-top: 1px solid var(--line); cursor: pointer; }
+.mx__lack.is-short { color: var(--warn); font-weight: 700; }
+.crew__slot s { position: absolute; left: 0; right: 0; border-top: 2px solid var(--ink); }
+.crew__slot u { position: absolute; left: 0; right: 0; border: 0; background: var(--warn); opacity: .3; }
+.crew__slot.is-short b { color: var(--warn); }
+.lack { display: flex; flex-wrap: wrap; gap: .125rem 1rem; margin-top: .5rem; font-size: var(--font-size-14); color: var(--ink-2); }
+.lack.is-short { color: var(--ink); }
+.lack.is-short b { color: var(--warn); }
+.need .support { margin: .25rem 0 1rem; }
+.need__days { display: flex; gap: .25rem; margin-bottom: 1rem; }
+.need__day { flex: 1 1 0; max-width: 4rem; min-height: 2.75rem; border: 1px solid var(--line-strong); border-radius: var(--border-radius-8);
+  background: var(--panel); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.need__day.is-sun { color: var(--sun); }
+.need__day.is-sat { color: var(--sat); }
+.need__day[aria-pressed="true"] { background: var(--key); border-color: var(--key); color: var(--panel); }
+.need__fill { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; margin-bottom: 1rem; }
+.need__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .375rem; margin-bottom: 1rem; list-style: none; }
+@media (min-width: 48rem) { .need__grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.need__slot { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--border-radius-8); }
+.need__slot label { display: block; padding: .25rem .375rem .375rem; font-family: var(--font-family-mono); font-size: var(--font-size-14); color: var(--ink-2); }
+.need__slot .input { width: 100%; min-width: 0; text-align: center; font-weight: 700; }
+.need__slot.is-zero .input { color: var(--ink-2); font-weight: 400; }
+.need__slot i { display: block; height: 4px; background: var(--bar); }
+.need__state { margin-top: .75rem; font-size: var(--font-size-14); color: var(--ink-2); }
+.need__state.is-warn { color: var(--warn); }

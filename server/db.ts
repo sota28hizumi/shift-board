@@ -58,6 +58,11 @@ CREATE TABLE IF NOT EXISTS published (
   json         TEXT NOT NULL,                         -- {日付: [[開始, 終了], ...]}
   PRIMARY KEY (period_id, member_id)
 ) STRICT;
+-- 曜日ごとの必要人数（30分ごと）．社員だけが見る
+CREATE TABLE IF NOT EXISTS needs (
+  dow          INTEGER PRIMARY KEY CHECK (dow BETWEEN 0 AND 6),   -- 0=日 〜 6=土
+  json         TEXT NOT NULL                          -- [人数, ...] 6:30 から30分ごとに34個
+) STRICT;
 `;
 
 export function openDb(path: string): DB {

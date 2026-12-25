@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Period } from '../core/types';
 import { defaultPeriod, periodDays, periodLabel, shiftHalf } from '../core/period';
-import { periodId, type Range } from '../core/roster';
+import { headcount, needOf, periodId, shortages, type Range } from '../core/roster';
 import { fmtWhen } from '../core/when';
 import { pad2 } from '../core/time';
 import { Icon } from '../components/icons';
@@ -89,6 +89,7 @@ export function RosterPage({ onExpired, onMembers }: { onExpired: () => void; on
   const go = (p: Period) => { setPeriod(p); setDay(''); setErr(''); };
   const waiting = board ? board.members.filter(m => m.active && !board.requests[m.id]) : [];
   const count = board ? board.members.filter(m => m.active).length : 0;
+  const shortDays = board ? days.filter(d => shortages(headcount(board.members.map(m => board.assignments[m.id]?.[d.key] ?? [])), needOf(board.needs, d)).length).length : 0;
   const openNow = board?.deadline != null && board.deadline > Date.now();
 
   return (
@@ -144,7 +145,7 @@ export function RosterPage({ onExpired, onMembers }: { onExpired: () => void; on
                   : fmtWhen(board.publishedAt) + ' に公開した内容が，バイトに見えています。'}</p>
                 {ask ? (
                   <>
-                    <span className="desk__ask">{ask === 'publish' ? '全員が，自分の確定シフトを見られるようになります。' : 'バイトの画面から確定シフトが消えます。'}</span>
+                    <span className="desk__ask">{ask === 'publish' ? (shortDays ? '人数が足りない日が' + shortDays + '日あります。' : '') + '全員が，自分の確定シフトを見られるようになります。' : 'バイトの画面から確定シフトが消えます。'}</span>
                     <button type="button" className="btn btn--text" onClick={() => setAsk(null)}>やめる</button>
                     <button type="button" className={'btn ' + (ask === 'publish' ? 'btn--fill' : 'btn--danger')} disabled={busy}
                       onClick={() => { void act(() => (ask === 'publish' ? api.publish(pid) : api.unpublish(pid))); }}>

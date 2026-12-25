@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import type { Day, Period } from '../core/types';
 import { DOW, SHOP } from '../core/constants';
 import { clamp, fmtH, pct, toHM } from '../core/time';
-import { cleanRanges, headcount, toBars, within, type Range } from '../core/roster';
+import { cleanRanges, headcount, needOf, shortages, toBars, within, type Range } from '../core/roster';
 import { TICKS } from '../components/Timeline';
 import { TimeSelect } from '../components/TimeSelect';
 import { Icon } from '../components/icons';
@@ -37,7 +37,8 @@ export function DayBoard({ period, days, day, board, onDay, onAssign }: Props) {
   const rank = (id: string) => (got(id).length || want(id).length ? 0 : board.requests[id] ? 2 : 1);
   const members = [...board.members].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
   const counts = headcount(board.members.map(m => got(m.id)));
-  const most = Math.max(3, ...counts);
+  const need = needOf(board.needs, day), hasNeed = need.some(n => n), short = shortages(counts, need);
+  const most = Math.max(3, ...counts, ...need);
   const i = days.findIndex(d => d.key === day.key);
   const name = period.month + '月' + day.date + '日（' + DOW[day.dow] + (day.hol ? '・' + day.hol : '') + '）';
 
@@ -95,12 +96,14 @@ export function DayBoard({ period, days, day, board, onDay, onAssign }: Props) {
             );
           })}
         </div>
-        <div className="crew" role="img" aria-label={'30分ごとの人数。' + summary(counts)}>
+        <div className="crew" role="img" aria-label={'30分ごとの人数。' + summary(counts) + (hasNeed ? '。必要な人数は，' + summary(need) : '')}>
           <span className="crew__label">人数</span>
           <div className="crew__track">
             {counts.map((n, k) => (
-              <span key={k} className={'crew__slot' + (n ? '' : ' is-zero')}>
+              <span key={k} className={'crew__slot' + (n < need[k] ? ' is-short' : n || hasNeed ? '' : ' is-zero')}>
+                {n < need[k] && <u style={{ bottom: (n / most) * 100 + '%', height: ((need[k] - n) / most) * 100 + '%' }} />}
                 <i style={{ height: (n / most) * 100 + '%' }} />
+                {need[k] > 0 && <s style={{ bottom: (need[k] / most) * 100 + '%' }} />}
                 {/* 人数が変わるところにだけ数字を出す */}
                 {n !== counts[k - 1] && <b>{n}</b>}
               </span>
@@ -108,6 +111,11 @@ export function DayBoard({ period, days, day, board, onDay, onAssign }: Props) {
           </div>
         </div>
       </div>
+      {hasNeed ? (
+        <p className={'lack' + (short.length ? ' is-short' : '')}>
+          {short.length ? <><b>足りない時間</b>{short.map(x => <span key={x.start}>{hm([x.start, x.end])} <b>あと{x.lack}人</b></span>)}</> : '必要人数は，どの時間も足りています。'}
+        </p>
+      ) : <p className="lack">この曜日の必要人数は，まだ決まっていません。「必要人数」で入れると，足りない時間がここに出ます。</p>}
     </section>
   );
 }
