@@ -1,5 +1,5 @@
 // サーバー版の API 呼び出し．
-import type { DayRanges, Range, Request } from '../core/roster.ts';
+import type { DayRanges, Needs, Range, Request } from '../core/roster.ts';
 
 export interface Me { id: string; name: string; role: 'staff' | 'manager'; mustChange: boolean }
 export interface OpenPeriod { id: string; deadline: number; submitted: boolean }
@@ -20,6 +20,7 @@ export interface Board {
   members: { id: string; name: string; active: boolean }[];
   requests: Record<string, Request & { submittedAt: number }>;
   assignments: Record<string, DayRanges>;
+  needs: Needs;                  // 曜日ごとの必要人数
 }
 
 export class ApiError extends Error {
@@ -63,6 +64,8 @@ export const api = {
   addMember: (id: string, name: string, role: Me['role']) => call<{ id: string; pin: string }>('POST', '/members', { id, name, role }),
   editMember: (id: string, patch: { name?: string; active?: boolean }) => call('PATCH', '/members/' + enc(id), patch),
   resetPin: (id: string) => call<{ id: string; pin: string }>('POST', '/members/' + enc(id) + '/reset-pin', {}),
+  needs: () => call<{ needs: Needs }>('GET', '/needs'),
+  saveNeeds: (needs: Needs) => call<{ needs: Needs }>('PUT', '/needs', { needs }, true),
   board: (pid: string) => call<Board>('GET', '/periods/' + enc(pid)),
   setDeadline: (pid: string, deadline: number) => call<Board>('PUT', '/periods/' + enc(pid), { deadline }),
   assign: (pid: string, mid: string, day: string, ranges: Range[]) =>

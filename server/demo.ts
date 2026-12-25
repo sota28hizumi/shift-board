@@ -4,6 +4,7 @@ import { tx } from './db.ts';
 import { hashPin } from './auth.ts';
 import { defaultPeriod, isWeekendLike, periodDays, shiftHalf } from '../src/core/period.ts';
 import { periodId, toBars, type DayRanges, type Range } from '../src/core/roster.ts';
+import { SHOP, SLOTS } from '../src/core/constants.ts';
 import { initialState, serialize } from '../src/core/schema.ts';
 import type { AppState } from '../src/core/types.ts';
 
@@ -66,6 +67,15 @@ export async function seedDemo(db: DB, now: number) {
           publish.run(pid, id, JSON.stringify(fixed));
         }
       });
+    }
+    // 必要人数：平日は昼と夜に1人（金曜の夜は2人），土日は昼が1人で夕方が2人
+    const need = db.prepare('INSERT INTO needs VALUES (?, ?)');
+    for (let dow = 0; dow < 7; dow++) {
+      const weekend = dow === 0 || dow === 6;
+      need.run(dow, JSON.stringify(Array.from({ length: SLOTS }, (_, i) => {
+        const m = SHOP.open + i * SHOP.step, at = (a: number, b: number) => m >= HM(a) && m < HM(b);
+        return weekend ? (at(10, 14) ? 1 : at(14, 20) ? 2 : 0) : at(18, 22) ? (dow === 5 ? 2 : 1) : at(9, 13) ? 1 : 0;
+      })));
     }
     const save = db.prepare('INSERT INTO drafts VALUES (?, ?, 1)');
     Object.keys(drafts).forEach(id => save.run(id, serialize(drafts[id])));

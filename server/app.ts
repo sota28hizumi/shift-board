@@ -11,7 +11,7 @@ import {
   returnAttempt, startSession, takeAttempt, verifyDummy, verifyPin, type Member,
 } from './auth.ts';
 import { HttpError, SECURITY_HEADERS, cookie, readJson, sendJson } from './http.ts';
-import { cleanRanges, cleanRequest, parsePeriodId, sameRanges, type DayRanges, type Range, type Request } from '../src/core/roster.ts';
+import { cleanNeeds, cleanRanges, cleanRequest, parsePeriodId, sameRanges, type DayRanges, type Needs, type Range, type Request } from '../src/core/roster.ts';
 import { periodDays } from '../src/core/period.ts';
 import { deserialize, serialize } from '../src/core/schema.ts';
 
@@ -100,6 +100,9 @@ export function createApp(opt: AppOptions): RequestListener {
       && ['localhost', '127.0.0.1', '[::1]'].includes(host);
   };
 
+  const allNeeds = (): Needs => Object.fromEntries(
+    (db.prepare('SELECT dow, json FROM needs').all() as { dow: number; json: string }[]).map(r => [r.dow, JSON.parse(r.json)]));
+
   const board = (pid: string) => {
     const p = getPeriod(pid);
     const requests: Record<string, Request & { submittedAt: number }> = {};
@@ -116,7 +119,7 @@ export function createApp(opt: AppOptions): RequestListener {
     return {
       periodId: pid, deadline: p?.deadline ?? null, publishedAt: p?.published_at ?? null,
       changed: !!p?.published_at && [...ids].some(id => !sameRanges(assignments[id] ?? {}, published[id] ?? {})),
-      members, requests, assignments,
+      members, requests, assignments, needs: allNeeds(),
     };
   };
 
@@ -267,6 +270,15 @@ export function createApp(opt: AppOptions): RequestListener {
         clearAttempts(db, 'id:' + m.id.toLowerCase());
       });
       return { id: m.id, pin };
+    }],
+    ['GET', /^\/api\/needs$/, 'manager', () => ({ needs: allNeeds() })],
+    // 送られてきた曜日だけを置き換える
+    ['PUT', /^\/api\/needs$/, 'manager', c => {
+      const n = cleanNeeds(c.body.needs);
+      if (!n) throw bad('必要人数を読めませんでした．0〜99の数字で入れてください．');
+      const put = db.prepare('INSERT INTO needs VALUES (?, ?) ON CONFLICT(dow) DO UPDATE SET json = excluded.json');
+      tx(db, () => { for (const k of Object.keys(n)) put.run(+k, JSON.stringify(n[k])); });
+      return { needs: allNeeds() };
     }],
     ['GET', /^\/api\/periods\/([^/]+)$/, 'manager', c => { cleanPeriod(c.args[0]); return board(c.args[0]); }],
     ['PUT', /^\/api\/periods\/([^/]+)$/, 'manager', c => {

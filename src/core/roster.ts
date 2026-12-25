@@ -87,3 +87,35 @@ export function headcount(people: Range[][]): number[] {
 
 /** r が希望の時間帯にすべて収まっているか */
 export const within = (r: Range, wants: Range[] = []) => wants.some(w => w[0] <= r[0] && r[1] <= w[1]);
+
+/** 曜日（0=日 〜 6=土）ごとの必要人数．30分ごとに SLOTS 個．設定のない曜日は持たない */
+export type Needs = Record<string, number[]>;
+export const MAX_NEED = 99;
+
+/** 祝日は土日祝の側で考えるので，日曜の人数を使う */
+export const needOf = (needs: Needs, d: Day): number[] => needs[d.hol ? 0 : d.dow] ?? new Array<number>(SLOTS).fill(0);
+
+/** 外から来た必要人数を検査する．曜日・個数・人数のどれかがおかしければ受け付けない（null） */
+export function cleanNeeds(raw: unknown): Needs | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: Needs = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!/^[0-6]$/.test(k) || !Array.isArray(v) || v.length !== SLOTS) return null;
+    if (!v.every(n => Number.isInteger(n) && n >= 0 && n <= MAX_NEED)) return null;
+    out[k] = v as number[];
+  }
+  return out;
+}
+
+export interface Shortage { start: number; end: number; lack: number }
+/** 必要人数に届いていない時間帯．足りない人数が同じ間はひとつにまとめる */
+export function shortages(counts: number[], need: number[]): Shortage[] {
+  const out: Shortage[] = [];
+  need.forEach((n, i) => {
+    const lack = n - (counts[i] ?? 0), start = SHOP.open + i * SHOP.step, last = out[out.length - 1];
+    if (lack <= 0) return;
+    if (last && last.end === start && last.lack === lack) last.end += SHOP.step;
+    else out.push({ start, end: start + SHOP.step, lack });
+  });
+  return out;
+}

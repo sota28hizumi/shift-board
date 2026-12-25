@@ -12,6 +12,7 @@ test('バイトは社員の API をどれも呼べない', async () => {
     ['GET', '/api/members'], ['POST', '/api/members', { id: '199', name: 'x', role: 'manager' }],
     ['PATCH', '/api/members/101', { name: 'x' }], ['PATCH', '/api/members/102', { active: false }],
     ['POST', '/api/members/102/reset-pin', {}], ['POST', '/api/members/S01/reset-pin', {}],
+    ['GET', '/api/needs'], ['PUT', '/api/needs', { needs: { 1: new Array(34).fill(2) } }],
     ['GET', `/api/periods/${PID}`], ['PUT', `/api/periods/${PID}`, { deadline: T0 + 99 * DAY }],
     ['PUT', `/api/periods/${PID}/assignments/101/${D}`, { ranges: [[1020, 1320]] }],
     ['POST', `/api/periods/${PID}/fill`, {}], ['POST', `/api/periods/${PID}/publish`, {}], ['DELETE', `/api/periods/${PID}/publish`],
