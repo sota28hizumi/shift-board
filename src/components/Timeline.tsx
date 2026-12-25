@@ -3,6 +3,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type { Bar, Day, Period } from '../core/types';
 import type { NgRange } from '../core/shifts';
+import type { DayRanges } from '../core/roster';
 import { DOW, SHOP } from '../core/constants';
 import { clamp, fmtH, pct, toHM } from '../core/time';
 import { isWeekendLike } from '../core/period';
@@ -21,6 +22,7 @@ interface Props {
   onDelete: (key: string, barId: string) => void;
   onToggleOff: (key: string) => void;
   renderPanel: (d: Day, i: number) => ReactNode;
+  confirmed?: DayRanges;      // 確定シフト．希望バーの下に別の色で出す（見るだけで，動かせない）
 }
 
 export const TICKS = Array.from({ length: 17 }, (_, i) => i + 7);   // 7〜23時
@@ -31,7 +33,7 @@ export function Timeline(p: Props) {
   });
 
   return (
-    <section className="tl" id="timeline" aria-label="タイムライン">
+    <section className={'tl' + (p.confirmed ? ' has-fixed' : '')} id="timeline" aria-label="タイムライン">
       <div className="tl__axis" aria-hidden="true">
         {TICKS.map(h => (
           <span key={h} className={'tl__tick' + (h % 2 === 0 ? ' is-even' : '')} style={{ left: pct(h * 60) + '%' }}>{h}</span>
@@ -93,6 +95,12 @@ export function Timeline(p: Props) {
                       </div>
                     );
                   })}
+                  {(p.confirmed?.[d.key] ?? []).map(([s, e]) => (
+                    <div key={'f' + s} className="tl__fixed" role="img" aria-label={dayName + ' 確定シフト ' + toHM(s) + '–' + toHM(e)}
+                      style={{ left: pct(s) + '%', width: (pct(e) - pct(s)) + '%' }}>
+                      <span className="tl__btxt"><span className="tl__ftag">確定 </span>{toHM(s)}<span className="tl__bend">–{toHM(e)}</span></span>
+                    </div>
+                  ))}
                   {pr && <div className="tl__bar is-preview"
                     style={{ left: pct(pr[0]) + '%', width: (pct(pr[1]) - pct(pr[0])) + '%' }} />}
                   {pr && (

@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import App, { type StaffSlots } from '../App';
 import type { AppState, Period } from '../core/types';
 import { deserialize, initialState, serialize } from '../core/schema';
-import { defaultPeriod, periodDays, periodLabel } from '../core/period';
-import { buildRequest, parsePeriodId, periodId } from '../core/roster';
+import { defaultPeriod, otherHalf, periodDays, periodLabel } from '../core/period';
+import { buildRequest, parsePeriodId, periodId, type DayRanges } from '../core/roster';
 import { loadSaved } from '../platform/storage';
 import { Icon } from '../components/icons';
 import { ApiError, api, message, type MyPeriod, type OpenPeriod } from './api';
@@ -61,10 +61,13 @@ const CHIP: Record<SaveStatus, string> = {
 /** サーバーに置く下書き．どの半月を見ていたかは端末ごとのことなので含めない（見るだけで別の端末と食い違わせない） */
 const forServer = (json: string) => JSON.stringify({ ...JSON.parse(json), period: null });
 
+const workDays = (s?: DayRanges) => s && Object.values(s).filter(r => r.length).length;
+
 function StaffBoard({ boot, account, onReload }: { boot: Boot; account: AccountActions; onReload: (p: Period) => void }) {
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [period, setPeriod] = useState(boot.state.period);
   const [info, setInfo] = useState<MyPeriod | null>(null);
+  const [other, setOther] = useState<MyPeriod | null>(null);   // 同じ月のもう半分（交通費の日数に使う）
   const [infoErr, setInfoErr] = useState('');
   const [open, setOpen] = useState(boot.open);
   const [leftover, setLeftover] = useState(boot.leftover);
@@ -89,8 +92,9 @@ function StaffBoard({ boot, account, onReload }: { boot: Boot; account: AccountA
   const refresh = useCallback(async () => {
     try {
       const v = await api.myPeriod(pid);
+      const o = v.confirmed ? await api.myPeriod(periodId(otherHalf(parsePeriodId(pid)!))).catch(() => null) : null;
       if (pidNow.current !== pid) return;          // 切り替えたあとに届いた前の半月の返事は捨てる
-      setInfo(v); setInfoErr('');
+      setInfo(v); setOther(o); setInfoErr('');
     } catch (e) {
       if (pidNow.current !== pid) return;
       if (e instanceof ApiError && e.code === 'login') onExpired(); else setInfoErr(message(e));
@@ -118,6 +122,9 @@ function StaffBoard({ boot, account, onReload }: { boot: Boot; account: AccountA
     initial: boot.state,
     onChange: json => saver.current!.push(forServer(json)),
     onPeriod: setPeriod,
+    confirmed: shown?.confirmed?.shifts,
+    submitted: shown?.request?.shifts,
+    otherDays: { submitted: workDays(other?.request?.shifts), confirmed: workDays(other?.confirmed?.shifts) },
     header: <AccountMenu account={account} />,
     chip: { text: CHIP[status], bad: status !== 'saved' && status !== 'saving' },
     top: (st, load) => (

@@ -56,8 +56,14 @@ export async function seedDemo(db: DB, now: number) {
         offDays.forEach(k => { draft.offDays[k] = true; });
         request.run(pid, id, JSON.stringify({ shifts, offDays }), now - (n + 1) * 5 * 60 * 60 * 1000 - (p === before ? 6 * day : 0));
         if (p === before) {
-          Object.keys(shifts).forEach(k => assign.run(pid, id, k, JSON.stringify(shifts[k])));
-          publish.run(pid, id, JSON.stringify(shifts));
+          // 希望どおりの日のほかに，短くなった日と入らなかった日を1日ずつ混ぜる
+          const fixed: DayRanges = {};
+          Object.keys(shifts).forEach((k, i) => {
+            const [s, e] = shifts[k][0];
+            if (i !== 2) fixed[k] = i === 1 ? [[s + 60, e - 60]] : shifts[k];
+          });
+          Object.keys(shifts).forEach(k => assign.run(pid, id, k, JSON.stringify(fixed[k] ?? [])));
+          publish.run(pid, id, JSON.stringify(fixed));
         }
       });
     }
