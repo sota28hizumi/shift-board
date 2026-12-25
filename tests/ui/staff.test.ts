@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { open, startDemo } from './browser.ts';
-import { defaultPeriod, periodDays, periodLabel, shiftHalf } from '../../src/core/period.ts';
+import { defaultPeriod, otherHalf, periodDays, periodLabel, shiftHalf } from '../../src/core/period.ts';
 import { periodId } from '../../src/core/roster.ts';
 
 let s: Awaited<ReturnType<typeof startDemo>>;
@@ -195,6 +195,55 @@ test('希望と違う確定シフトは，表と時間軸に別の行・別の�
   await b.click('出し直す'); await b.see('まで出し直せます');
   assert.deepEqual(get('requests').shifts, { ...want, [pd[free].key]: [[HM(10), HM(12)]] });
   assert.deepEqual(get('published'), fixed);
+  assert.deepEqual(b.errors, []);
+  b.close();
+});
+
+test('給料の見込みは，出した希望の分と確定シフトの分を，それぞれのシフトから計算して分けて出す', async () => {
+  const prev = shiftHalf(target, -1), id = periodId(prev), pd = periodDays(prev), od = periodDays(otherHalf(prev)), oid = periodId(otherHalf(prev));
+  const put = (p: string, table: string, json: unknown) => table === 'requests'
+    ? s.db.prepare('INSERT OR REPLACE INTO requests VALUES (?, ?, ?, 1)').run(p, '105', JSON.stringify(json))
+    : s.db.prepare('INSERT OR REPLACE INTO published VALUES (?, ?, ?)').run(p, '105', JSON.stringify(json));
+  const days = (n: number) => Object.fromEntries(od.slice(0, n).map(d => [d.key, [[HM(10), HM(12)]]]));
+  // もう半分：希望7日，確定5日．交通費は月8日以上で付くので，希望では付き，確定では付かない
+  s.db.prepare('INSERT OR REPLACE INTO periods VALUES (?, 1, 1)').run(oid);
+  s.db.prepare('UPDATE periods SET deadline = 1 WHERE id = ?').run(id);      // 前のテストで延ばした締切を戻す
+  put(oid, 'requests', { shifts: days(7), offDays: [] }); put(oid, 'published', days(5));
+  put(id, 'requests', { shifts: { [pd[0].key]: [[HM(17), HM(22)]], [pd[1].key]: [[HM(18), HM(23, 30)]] }, offDays: [] });
+  put(id, 'published', { [pd[0].key]: [[HM(18), HM(22)]] });
+
+  const b = await open(s.base);
+  await b.login('105'); await b.see('提出');
+  assert.equal(b.all('.strip__fixed, .pay2, .pane__pair').length, 0, '公開前の半月は見込みが1つだけ');
+  await b.click('前の半月'); await b.until('見込みが2つ', () => b.all('.pay2').length === 1);
+  b.fill('時給', '1200');
+  const cells = () => b.all('.pay2 tr').slice(1).map(r => [...r.querySelectorAll('td')].map(c => c.textContent));
+  const want = [
+    ['9.0h ¥10,800', '4.0h ¥4,800'],        // 時給1,200円
+    ['1.5h ¥2,250', '0.0h ¥0'],             // 22時から25%増し
+    ['2日 ¥1,640', '1日 ¥0'],               // 820円 × 2日（月9日） ／ 月6日なので付かない
+    ['¥14,690', '¥4,800'],
+  ];
+  await b.until('時給', () => cells()[3][1] === '¥4,800');
+  assert.deepEqual(cells(), want);
+  assert.ok(b.text().includes('出した希望より −¥9,890'));
+  assert.deepEqual(b.all('.pane__pair .pane__money').map(x => x.textContent), ['¥14,690', '¥4,800']);
+  assert.equal(b.all('.strip__fixed')[0].textContent, '確定4.0h1日¥4,800');
+
+  // 入力を変えても，出した希望と確定の見込みは動かない．時給を変えると両方に効く
+  await b.drag(track(b, 3), HM(10), HM(12));
+  await b.see('いま入力中の希望');
+  assert.deepEqual(cells(), want);
+  b.fill('時給', '1300');
+  await b.until('時給の変更', () => cells()[3][1] === '¥5,200');
+  assert.equal(cells()[0][0], '9.0h ¥11,700');
+  assert.ok(!/¥|見込み/.test(b.all('.paper')[0].textContent + b.all('.plain')[0].textContent!), '店に出す表とテキストには金額を出さない');
+
+  // 希望を出していない半月にシフトが入った場合
+  s.db.prepare("DELETE FROM requests WHERE member_id = '105' AND period_id = ?").run(id);
+  b.w.dispatchEvent(new b.w.Event('focus'));
+  await b.until('未提出', () => cells()[3][0] === '未提出');
+  assert.equal(cells()[3][1], '¥5,200');
   assert.deepEqual(b.errors, []);
   b.close();
 });

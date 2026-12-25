@@ -3,7 +3,7 @@ import type { AppState, Bar, FixedNg, PayInput, Period, Target } from './core/ty
 import { deserialize, initialState, serialize } from './core/schema';
 import { defaultPeriod, periodDays, periodLabel } from './core/period';
 import { applyBulk, ngByDow, overlapsNg, withDay } from './core/shifts';
-import { calcMoney, otherHalfDays, totals } from './core/calc';
+import { calcMoney, moneyOf, otherHalfDays, totals } from './core/calc';
 import { plainText, summaryRows } from './core/summary';
 import { fmtH, uid, yen } from './core/time';
 import type { DayRanges } from './core/roster';
@@ -36,6 +36,8 @@ export interface StaffSlots {
   top: (st: AppState, load: (json: string) => string | null) => ReactNode;
   submit: (st: AppState) => ReactNode;
   confirmed?: DayRanges;      // 表示中の半月の確定シフト．まだ公開されていなければ無し
+  submitted?: DayRanges;      // 表示中の半月に店へ出した希望．まだ出していなければ無し
+  otherDays?: { submitted?: number; confirmed?: number };   // 同じ月のもう半分の出勤日数（出した希望・確定）
 }
 
 export default function App({ staff }: { staff?: StaffSlots }) {
@@ -54,6 +56,15 @@ export default function App({ staff }: { staff?: StaffSlots }) {
   const tot = useMemo(() => totals(days, shifts, offDays), [days, shifts, offDays]);
   const autoOther = useMemo(() => otherHalfDays(period, shifts, offDays), [period, shifts, offDays]);
   const money = useMemo(() => calcMoney(days, shifts, offDays, pay, autoOther), [days, shifts, offDays, pay, autoOther]);
+  // 確定シフトが出たら，出した希望での見込みと，確定シフトでの見込みを分ける．
+  // もう半分の日数は，希望は出した希望（なければ入力中），確定は確定シフト（なければ希望）で数える
+  const fixed = staff?.confirmed;
+  const askedOther = staff?.otherDays?.submitted ?? autoOther;
+  const split = fixed && {
+    asked: staff?.submitted && moneyOf(days, staff.submitted, pay, askedOther),
+    fixed: moneyOf(days, fixed, pay, staff?.otherDays?.confirmed ?? askedOther),
+  };
+  const fixedMin = fixed ? days.reduce((a, d) => a + (fixed[d.key] ?? []).reduce((b, [s, e]) => b + e - s, 0), 0) : 0;
   const rows = useMemo(() => summaryRows(days, shifts, offDays), [days, shifts, offDays]);
   const text = plainText(period, days, rows, tot);
   const warnCount = useMemo(() => {
@@ -129,14 +140,23 @@ export default function App({ staff }: { staff?: StaffSlots }) {
       />
 
       {/* 合計（スクロール中も見えるように固定） */}
-      <div className="strip" aria-label="この半月の合計">
+      <div className={'strip' + (split ? ' has-fixed' : '')} aria-label="この半月の合計">
         <span className="strip__period">{periodLabel(period)}</span>
         <span className="strip__spacer" />
         {gapH !== null && <span className="strip__gap">{gapH >= 0 ? 'あと' : '超過'} <b>{fmtH(Math.abs(gapH))}h</b></span>}
         {gapD !== null && <span className="strip__gap">{gapD >= 0 ? 'あと' : '超過'} <b>{Math.abs(gapD)}日</b></span>}
+        {split && <span className="strip__tag">希望</span>}
         <span className="strip__stat">{fmtH(tot.min)}<small>h</small></span>
         <span className="strip__stat">{tot.cnt}<small>日</small></span>
         <span className="strip__stat is-money">{yen(money.total)}</span>
+        {split && (
+          <span className="strip__fixed">
+            <span className="strip__tag">確定</span>
+            <span className="strip__stat">{fmtH(fixedMin)}<small>h</small></span>
+            <span className="strip__stat">{split.fixed.workDays}<small>日</small></span>
+            <span className="strip__stat">{yen(split.fixed.total)}</span>
+          </span>
+        )}
       </div>
 
       <Timeline
@@ -176,7 +196,7 @@ export default function App({ staff }: { staff?: StaffSlots }) {
 
       {staff?.submit(st)}
 
-      <PayPane pay={pay} onPay={setPay} money={money} autoOther={autoOther} />
+      <PayPane pay={pay} onPay={setPay} money={money} autoOther={autoOther} split={split} />
       <FixedNgPane fixedNg={fixedNg} onChange={setFixedNg} />
       <TextPane text={text} />
       <DataPane json={json} period={period} onLoad={loadJson}

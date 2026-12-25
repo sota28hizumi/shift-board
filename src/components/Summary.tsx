@@ -46,7 +46,9 @@ export function Summary({ period, days, rows, tot, note, confirmed }: Props) {
                 {confirmed && (minOf(r.d.key) > 0 || r.min > 0) && (
                   <span className={'paper__fixed' + (minOf(r.d.key) ? '' : ' is-out')}>
                     <span className="paper__tag">確定</span>
-                    <span className="paper__ftime">{minOf(r.d.key) ? confirmed[r.d.key].map(([s, e]) => toHM(s) + '–' + toHM(e)).join('、') : 'シフトなし'}</span>
+                    <span className="paper__ftime">{minOf(r.d.key) ? confirmed[r.d.key].map(([s, e], i, l) => (
+                      <span key={s} className="paper__seg">{toHM(s) + '–' + toHM(e)}{i < l.length - 1 ? '、' : ''}</span>
+                    )) : 'シフトなし'}</span>
                     <span className="paper__hours">{minOf(r.d.key) ? fmtH(minOf(r.d.key)) + 'h' : ''}</span>
                   </span>
                 )}
