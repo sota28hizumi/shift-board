@@ -8,6 +8,11 @@
 | **サーバー版（試作）** | 一人ひとりの ID で提出し、社員がシフトを組んで公開する | 自分の PC で起動する（[セットアップ](#セットアップ)） |
 
 <p align="center">
+  <a href="docs/video/shift-board-intro.mp4"><img src="docs/video/shift-board-intro.png" width="640" alt="紹介動画（1分17秒）を開く"></a>
+</p>
+<p align="center"><sub>▲ 押すと紹介動画（1分17秒・音声と字幕つき）が開きます。音声：AivisSpeech（まお）</sub></p>
+
+<p align="center">
   <img src="docs/images/timeline.png" width="300" alt="タイムライン。半月分の日付を縦に、6:30〜23:30 を横に並べ、希望の時間帯をバーで表示している">
   &nbsp;&nbsp;
   <img src="docs/images/summary.png" width="300" alt="提出用サマリー。日付・曜日・希望時間・1日の時間の一覧と、半月の合計">
