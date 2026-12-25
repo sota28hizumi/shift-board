@@ -610,6 +610,8 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .strip__fixed { flex: 1 0 100%; display: flex; justify-content: flex-end; align-items: baseline; gap: inherit; }
 .strip__fixed .strip__tag, .strip__fixed .strip__stat, .strip__fixed small { color: var(--fixed-text); }
 .pane__pair { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1rem; font-size: var(--font-size-14); }
+/* 見出しを途中で折り返さず，狭い幅では希望と確定のほうを2段にする */
+.pane__sum:has(.pane__pair) { white-space: nowrap; }
 .pane__pair .pane__money { font-size: var(--font-size-16); }
 .pane__pair .is-fixed, .pane__pair .is-fixed .pane__money { color: var(--fixed-text); }
 .pay2 { width: 100%; margin-bottom: 1rem; border-collapse: collapse; font-size: var(--font-size-14); }
