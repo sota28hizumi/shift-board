@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppState, Bar, FixedNg, PayInput, Period, Target } from './core/types';
 import { deserialize, initialState, serialize } from './core/schema';
 import { defaultPeriod, periodDays, periodLabel } from './core/period';
@@ -25,14 +25,26 @@ function boot(): AppState {
   try { return { ...deserialize(saved, base), period: base.period }; } catch { return base; }
 }
 
-export default function App() {
-  const [st, setSt] = useState<AppState>(boot);
+/** サーバー版のバイト画面が差し込むもの．渡さなければ今までどおり端末だけで動く */
+export interface StaffSlots {
+  initial: AppState;
+  onChange: (json: string) => void;
+  onPeriod: (p: Period) => void;
+  header: ReactNode;
+  chip: { text: string; bad: boolean };
+  top: (st: AppState, load: (json: string) => string | null) => ReactNode;
+  submit: (st: AppState) => ReactNode;
+}
+
+export default function App({ staff }: { staff?: StaffSlots }) {
+  const [st, setSt] = useState<AppState>(() => staff?.initial ?? boot());
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [bulk, setBulk] = useState({ start: 17 * 60, end: 22 * 60 });
 
   const json = useMemo(() => serialize(st), [st]);
   const [saved, setSaved] = useState(true);
-  useEffect(() => { setSaved(save(json)); }, [json]);
+  useEffect(() => { if (staff) staff.onChange(json); else setSaved(save(json)); }, [json]);
+  useEffect(() => { staff?.onPeriod(st.period); }, [st.period]);
 
   const { period, shifts, offDays, pay, fixedNg, target } = st;
   const days = useMemo(() => periodDays(period), [period]);
@@ -76,28 +88,34 @@ export default function App() {
     catch (e) { return (e as Error).message; }
   };
 
+  const chip = staff?.chip ?? { text: saved ? 'この端末に自動保存' : '保存できません。ファイルに書き出してください', bad: !saved };
   const gapH = target.hours !== '' ? Number(target.hours) * 60 - tot.min : null;
   const gapD = target.days !== '' ? Number(target.days) - tot.cnt : null;
 
   return (
-    <div className="app">
+    <div className={'app' + (staff ? ' app--staff' : '')}>
       <header className="app-head">
         <div className="brand">
           <BrandMark />
           <div className="brand__text">
             <h1 className="brand__name">シフト希望ボード</h1>
-            <p className="brand__sub">半月ぶんの希望をつくって，下の枠をスクショで提出する</p>
+            <p className="brand__sub">{staff ? '半月ぶんの希望をつくって，店に提出する' : '半月ぶんの希望をつくって，下の枠をスクショで提出する'}</p>
           </div>
         </div>
         {/* 1画面目はサマリーで埋まるので，入力場所へすぐ移れるようにする */}
         <a className="btn btn--text" href="#timeline">希望を入力 ↓</a>
-        <p className={'save-chip' + (saved ? '' : ' is-bad')} role="status">
-          <Icon name={saved ? 'check' : 'alert'} />
-          {saved ? 'この端末に自動保存' : '保存できません。ファイルに書き出してください'}
+        <p className={'save-chip' + (chip.bad ? ' is-bad' : '')} role="status">
+          <Icon name={chip.bad ? 'alert' : 'check'} />
+          {chip.text}
         </p>
+        {staff?.header}
       </header>
 
-      <Summary period={period} days={days} rows={rows} tot={tot} />
+      {staff?.top(st, loadJson)}
+      {staff?.submit(st)}
+
+      <Summary period={period} days={days} rows={rows} tot={tot}
+        note={staff && '上の「店に提出する」で店に届きます。画像で送るときは，この点線枠の内側をスクリーンショット'} />
 
       <Toolbar
         period={period}
@@ -152,10 +170,13 @@ export default function App() {
         <p className="note is-warn">固定予定と重なる希望が{warnCount}件あります。休講などで意図したものなら問題ありません。</p>
       )}
 
+      {staff?.submit(st)}
+
       <PayPane pay={pay} onPay={setPay} money={money} autoOther={autoOther} />
       <FixedNgPane fixedNg={fixedNg} onChange={setFixedNg} />
       <TextPane text={text} />
-      <DataPane json={json} period={period} onLoad={loadJson} />
+      <DataPane json={json} period={period} onLoad={loadJson}
+        lead={staff && '入力内容は自分の ID に保存され，どの端末でログインしても続きから使えます。給料の設定や目標は，提出しても社員の画面には出ません。前の版で「ファイルに書き出す」で作ったファイルも，ここから読み込めます。'} />
     </div>
   );
 }

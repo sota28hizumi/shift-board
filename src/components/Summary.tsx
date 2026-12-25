@@ -10,9 +10,10 @@ interface Props {
   days: Day[];
   rows: SummaryRow[];
   tot: { min: number; cnt: number };
+  note?: string;
 }
 
-export function Summary({ period, days, rows, tot }: Props) {
+export function Summary({ period, days, rows, tot, note }: Props) {
   const ymd = (d: number) => period.year + '/' + pad2(period.month) + '/' + pad2(d);
   return (
     <section className="paper-wrap" aria-labelledby="paper-title">
@@ -42,7 +43,7 @@ export function Summary({ period, days, rows, tot }: Props) {
         </ul>
         <p className="paper__total">合計 {fmtH(tot.min)}h ／ 出勤 {tot.cnt}日</p>
       </div>
-      <p className="paper-note">この点線枠の内側をスクリーンショットして提出</p>
+      <p className="paper-note">{note ?? 'この点線枠の内側をスクリーンショットして提出'}</p>
     </section>
   );
 }

@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { open, startDemo } from './browser.ts';
+import { defaultPeriod, periodDays, periodLabel, shiftHalf } from '../../src/core/period.ts';
+import { periodId } from '../../src/core/roster.ts';
+
+let s: Awaited<ReturnType<typeof startDemo>>;
+before(async () => { s = await startDemo(); });
+after(() => s.stop());
+
+const target = defaultPeriod(), pid = periodId(target), day0 = periodDays(target)[0].key;
+const HM = (h: number, m = 0) => h * 60 + m;
+const track = (b: Awaited<ReturnType<typeof open>>, i: number) => b.all('.tl__track')[i];
+const time = (b: Awaited<ReturnType<typeof open>>, i: number) => b.all('.paper__time')[i].textContent;
+const saved = (id: string) => (s.db.prepare('SELECT json FROM requests WHERE period_id = ? AND member_id = ?').get(pid, id) as { json: string } | undefined);
+
+test('サーバーなし（GitHub Pages 版）は今までどおり：ログインなし，端末に保存，通信しない', async () => {
+  const b = await open();
+  await b.see('この端末に自動保存');
+  await b.drag(track(b, 0), HM(17), HM(22));
+  assert.equal(time(b, 0), '17:00–22:00');
+  // 端をつかんで伸ばす・タップで編集パネル・× で消す
+  await b.drag(track(b, 0), HM(21, 30), HM(23), b.all('.tl__handle.is-r')[0]);
+  assert.equal(time(b, 0), '17:00–23:00');
+  await b.drag(track(b, 0), HM(17), HM(18), b.all('.tl__handle.is-l')[0]);
+  assert.equal(time(b, 0), '17:30–23:00');
+  await b.drag(track(b, 0), HM(8), HM(8) + 2);
+  await b.until('編集パネル', () => b.all('.dp').length === 1);
+  assert.ok(b.w.localStorage.getItem('shift-board/state-v3').includes(day0));
+  b.all('.tl__del')[0].click();
+  await b.until('消える', () => time(b, 0) === '－');
+  assert.ok(!/提出済み|店に提出する|ログアウト/.test(b.text()));
+  assert.deepEqual(b.calls, []);
+  assert.deepEqual(b.errors, []);
+  b.close();
+});
+
+test('ログイン → 入力 → 提出 → 変更 → 出し直し．別の端末でも続きから使える', async () => {
+  const b = await open(s.base);
+  await b.login('101', '000111');
+  await b.see('ID か暗証番号が違います');
+  b.fill('暗証番号', '246810'); await b.click('ログイン');
+  await b.see('まだ提出していません');
+  assert.ok(b.text().includes(periodLabel(target)));
+  assert.equal(b.all('.tl__ng').length, 0, '作者の授業の予定が入っていない');
+
+  await b.drag(track(b, 0), HM(17), HM(22));
+  await b.click('店に提出する');
+  await b.see('提出済み');
+  assert.deepEqual(JSON.parse(saved('101')!.json), { shifts: { [day0]: [[HM(17), HM(22)]] }, offDays: [] });
+
+  await b.drag(track(b, 1), HM(10), HM(15));
+  await b.see('提出したあとに変更があります');
+  assert.equal(Object.keys(JSON.parse(saved('101')!.json).shifts).length, 1, '出し直すまで店には届かない');
+  await b.click('出し直す');
+  await b.see('まで出し直せます');
+  assert.equal(Object.keys(JSON.parse(saved('101')!.json).shifts).length, 2);
+  await b.see('自分の ID に自動保存');
+
+  const phone = await open(s.base);
+  await phone.login('101');
+  await phone.see('まで出し直せます');
+  assert.equal(time(phone, 0), '17:00–22:00');
+  assert.deepEqual([...b.errors, ...phone.errors], []);
+  b.close(); phone.close();
+});
+
+test('希望が空のときは，確かめてから出す', async () => {
+  const b = await open(s.base);
+  await b.login('105');
+  await b.click('店に提出する');
+  await b.see('希望が1件もありません');
+  assert.equal(saved('105'), undefined);
+  await b.click('入れる日なしで出す');
+  await b.see('まで出し直せます');
+  assert.ok(saved('105'));
+  b.close();
+});
+
+test('公開された確定シフトは，その半月を開くと見える', async () => {
+  const b = await open(s.base);
+  await b.login('102');
+  await b.see('提出');
+  await b.click('前の半月');
+  await b.see('確定シフト');
+  await b.see(periodLabel(shiftHalf(target, -1)));
+  assert.ok(b.all('.fixed__row').length > 0);
+  await b.see('受付は終わりました');
+  b.close();
+});
+
+test('前の入力（端末に残っている JSON）を取り込める', async () => {
+  const old = JSON.stringify({ version: 3, period: target, target: { hours: 40, days: 8 }, pay: { wage: 1300 },
+    fixedNg: [{ id: 'n', dow: 2, start: '10:00', end: '12:00', label: '見本' }], offDays: [],
+    shifts: { [day0]: [{ id: 'a', start: '18:00', end: '21:00' }] } });
+  const b = await open(s.base, { 'shift-board/state-v3': old });
+  await b.login('105');      // 下書きがまだない人
+  await b.see('この端末に，前の入力が残っています');
+  await b.click('取り込む');
+  await b.until('入る', () => time(b, 0) === '18:00–21:00');
+  await b.until('保存', () => (s.db.prepare("SELECT json FROM drafts WHERE member_id = '105'").get() as any)?.json.includes('1300'));
+  b.close();
+});
+
+test('つながらない間の入力は，つながったら送る．2台で食い違ったら止めて知らせる', async () => {
+  const b = await open(s.base), c = await open(s.base);
+  await b.login('104'); await c.login('104');
+  await b.see(periodLabel(target)); await c.see(periodLabel(target));
+  b.online = false;
+  await b.drag(track(b, 0), HM(17), HM(22));
+  await b.see('まだ保存できていません');
+  b.online = true;
+  await b.see('自分の ID に自動保存');
+  await c.drag(track(c, 3), HM(19), HM(21));
+  await c.see('別の端末で入力が更新されています');
+  await c.click('読み直す');
+  await c.until('b の入力が出る', () => c.all('.paper__time').length && time(c, 0)!.includes('17:00–22:00'));
+  b.close(); c.close();
+});
+
+test('仮の暗証番号なら，まず変えてもらう．ログアウトで画面が閉じる', async () => {
+  const boss = await fetch(s.base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"id":"S01","pin":"246810"}' });
+  const made = await (await fetch(s.base + '/api/members', { method: 'POST', body: '{"id":"106","name":"見本 さん"}',
+    headers: { 'Content-Type': 'application/json', Cookie: boss.headers.get('set-cookie')!.split(';')[0] } })).json() as { pin: string };
+  const b = await open(s.base);
+  await b.login('106', made.pin);
+  await b.see('渡された暗証番号は仮のものです');
+  b.fill('渡された暗証番号', made.pin); b.fill('新しい暗証番号', '708192'); b.fill('新しい暗証番号（もう一度）', '708193');
+  await b.click('変える');
+  await b.see('2つの欄で違います');
+  b.fill('新しい暗証番号（もう一度）', '708192'); await b.click('変える');
+  await b.see('まだ提出していません');
+  await b.click('ログアウト');
+  await b.see('店から渡された ID');
+  b.close();
+});

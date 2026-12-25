@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
-    "test": "node --disable-warning=ExperimentalWarning --test --test-force-exit \"server/tests/*.test.ts\"",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-force-exit \"server/tests/*.test.ts\" \"tests/ui/*.test.ts\"",
     "start": "vite build && node --disable-warning=ExperimentalWarning server/main.ts",
     "start:lan": "vite build && node --disable-warning=ExperimentalWarning server/main.ts --lan",
     "demo": "vite build && node --disable-warning=ExperimentalWarning server/main.ts --demo",
@@ -27,6 +27,7 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.1.1",
+    "jsdom": "^29.1.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.0"
   }

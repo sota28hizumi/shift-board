@@ -181,7 +181,8 @@ npm run preview    # ビルド結果を http://localhost:4173/ で確認（Servi
 
 - `src/core/` … 状態の型・定数・祝日・期間・計算・JSONスキーマ。UI とブラウザ API に依存しない（アプリ移植時にそのまま使う）。
 - `src/core/roster.ts` … 提出・確定シフトの共通ロジック（サーバーと画面の両方で使う）。
-- `server/` … サーバー版の API と起動。Node.js に入っている http・sqlite・crypto だけで動く。テストは `npm test`。
+- `server/` … サーバー版の API と起動。Node.js に入っている http・sqlite・crypto だけで動く。サーバーと画面のテストは `npm test`（画面は jsdom で動かすので、見た目は確かめられない）。
+- `src/remote/` … サーバー版の画面（ログイン・自動保存・提出）。`src/App.tsx` の入力画面に差し込む。
 - `src/platform/` … 保存（localStorage）・クリップボード・ファイル・Service Worker の登録。移植時はここを差し替える。
 - `sw-template.js` … Service Worker のひな形。`vite.config.ts` のプラグインがビルド時にキャッシュ一覧と版を埋め込んで `dist/sw.js` にする。
 - `src/components/` … 画面部品。`src/App.tsx` が状態を持つ。
