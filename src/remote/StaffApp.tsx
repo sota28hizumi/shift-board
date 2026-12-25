@@ -118,6 +118,7 @@ function StaffBoard({ boot, account, onReload }: { boot: Boot; account: AccountA
     initial: boot.state,
     onChange: json => saver.current!.push(forServer(json)),
     onPeriod: setPeriod,
+    confirmed: shown?.confirmed?.shifts,
     header: <AccountMenu account={account} />,
     chip: { text: CHIP[status], bad: status !== 'saved' && status !== 'saving' },
     top: (st, load) => (

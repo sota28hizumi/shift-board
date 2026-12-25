@@ -28,6 +28,9 @@
   --off-bg: var(--color-primitive-red-50);
   --money: var(--color-primitive-cyan-1000);
   --night: var(--color-primitive-purple-800);
+  --fixed: var(--color-primitive-orange-900);        /* 確定シフト．希望（ティール）と見分ける */
+  --fixed-edge: var(--color-primitive-orange-1100);
+  --fixed-text: var(--color-primitive-orange-900);
   --g30: rgba(0, 0, 0, .05);
   --ghour: rgba(0, 0, 0, .12);
   --gnoon: rgba(0, 0, 0, .24);
@@ -72,6 +75,8 @@
     --off-bg: rgba(255, 84, 84, .14);
     --money: var(--color-primitive-cyan-400);
     --night: var(--color-primitive-purple-400);
+    --fixed-edge: var(--color-primitive-orange-400);
+    --fixed-text: var(--color-primitive-orange-400);
     --g30: rgba(255, 255, 255, .05);
     --ghour: rgba(255, 255, 255, .11);
     --gnoon: rgba(255, 255, 255, .2);
@@ -443,9 +448,9 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .submit__sub.is-err { color: var(--warn); font-weight: 700; }
 @media (max-width: 40rem) { .submit > .btn { width: 100%; } }
 
-/* 確定シフト：希望（点線枠の紙）と見分けがつくよう，実線の枠と希望バーと同じ色の見出しにする */
-.fixed { margin: .75rem 0 1.25rem; padding: 0 .875rem .75rem; background: #FFFFFF; color: #1A1A1A; border: 2px solid var(--color-primitive-cyan-900); }
-.fixed__title { margin: 0 -.875rem; padding: .375rem .875rem; background: var(--color-primitive-cyan-900); color: #FFFFFF;
+/* 確定シフト：希望（ティール）とは別の色で統一する．上の一覧・表・時間軸のどこでも同じ色にする */
+.fixed { margin: .75rem 0 1.25rem; padding: 0 .875rem .75rem; background: #FFFFFF; color: #1A1A1A; border: 2px solid var(--fixed); }
+.fixed__title { margin: 0 -.875rem; padding: .375rem .875rem; background: var(--fixed); color: #FFFFFF;
   font-size: var(--font-size-17); font-weight: 700; line-height: var(--line-height-150); }
 .fixed__sub { padding: .375rem 0; font-size: var(--font-size-14); color: #4D4D4D; }
 .fixed__list { border-top: 1px solid #B3B3B3; }
@@ -460,3 +465,27 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .app--staff .brand__sub { display: none; }
 @media (min-width: 48rem) { .app--staff .brand__sub { display: block; } }
 .account__stuck { flex: 1 0 100%; font-size: var(--font-size-14); font-weight: 700; color: var(--warn); text-align: right; }
+
+.paper__row.has-fixed { grid-template-columns: 3.5rem 2.25rem 2.25rem 1fr auto; }
+.paper__tag { font-size: var(--font-size-14); font-weight: 700; color: #4D4D4D; }
+.paper__fixed { grid-column: 3 / -1; display: grid; grid-template-columns: 2.25rem 1fr auto; align-items: baseline; gap: 0 .375rem; }
+.paper__fixed .paper__tag, .paper__ftime, .paper__fixed .paper__hours, .paper__total.is-fixed { color: #AC3E00; }
+.paper__ftime { font-family: var(--font-family-mono); font-weight: 600; }
+.paper__fixed.is-out .paper__ftime { font-family: var(--font-family-sans); font-size: var(--font-size-14); font-weight: 400; }
+.paper__total.is-fixed { margin-top: .125rem; }
+
+/* 時間軸：確定シフトがある半月は，行を上下に分けて 上＝希望，下＝確定 にする */
+.tl.has-fixed { --rowh: 3.25rem; }
+.has-fixed .tl__bar { top: .1875rem; bottom: calc(50% + .0625rem); }
+.tl__fixed { position: absolute; top: calc(50% + .0625rem); bottom: .1875rem; z-index: 2; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; pointer-events: none; background: var(--fixed); border: 1px solid var(--fixed-edge); border-radius: var(--border-radius-4); container-type: inline-size; }
+.tl__fixed .tl__btxt { color: #FFFFFF; font-weight: 600; }
+@container (max-width: 45px) { .tl__fixed .tl__btxt { display: none; } }
+@container (max-width: 89px) { .tl__fixed .tl__btxt { font-size: .625rem; letter-spacing: -.03em; padding: 0 .125rem; } }
+@container (max-width: 66px) { .tl__fixed .tl__bend { display: none; } }
+@container (max-width: 109px) { .tl__ftag { display: none; } }
+@container (min-width: 130px) { .tl__fixed .tl__btxt { padding-right: .25rem; } }
+.legend__fixed { background: var(--fixed); border: 1px solid var(--fixed-edge); }
+.dp__fixed { margin-bottom: .5rem; font-weight: 700; color: var(--fixed-text); }
+.dp__fixed small { display: block; font-size: var(--font-size-14); font-weight: 400; color: var(--ink-2); }
+@media (forced-colors: active) { .tl__fixed { border: 2px dashed CanvasText; } }

@@ -6,6 +6,7 @@ import { applyBulk, ngByDow, overlapsNg, withDay } from './core/shifts';
 import { calcMoney, otherHalfDays, totals } from './core/calc';
 import { plainText, summaryRows } from './core/summary';
 import { fmtH, uid, yen } from './core/time';
+import type { DayRanges } from './core/roster';
 import { loadSaved, save } from './platform/storage';
 import { Summary } from './components/Summary';
 import { Toolbar } from './components/Toolbar';
@@ -34,6 +35,7 @@ export interface StaffSlots {
   chip: { text: string; bad: boolean };
   top: (st: AppState, load: (json: string) => string | null) => ReactNode;
   submit: (st: AppState) => ReactNode;
+  confirmed?: DayRanges;      // 表示中の半月の確定シフト．まだ公開されていなければ無し
 }
 
 export default function App({ staff }: { staff?: StaffSlots }) {
@@ -114,7 +116,7 @@ export default function App({ staff }: { staff?: StaffSlots }) {
       {staff?.top(st, loadJson)}
       {staff?.submit(st)}
 
-      <Summary period={period} days={days} rows={rows} tot={tot}
+      <Summary period={period} days={days} rows={rows} tot={tot} confirmed={staff?.confirmed}
         note={staff && '上の「店に提出する」で店に届きます。画像で送るときは，この点線枠の内側をスクリーンショット'} />
 
       <Toolbar
@@ -139,7 +141,7 @@ export default function App({ staff }: { staff?: StaffSlots }) {
 
       <Timeline
         period={period} days={days} shifts={shifts} offDays={offDays} ngMap={ngMap}
-        openKey={openKey}
+        openKey={openKey} confirmed={staff?.confirmed}
         onToggleOpen={k => setOpenKey(o => (o === k ? null : k))}
         onCommit={commitRange}
         onDelete={(k, id) => setDay(k, (shifts[k] || []).filter(b => b.id !== id))}
@@ -149,6 +151,7 @@ export default function App({ staff }: { staff?: StaffSlots }) {
             period={period} day={d}
             bars={shifts[d.key] || []}
             off={!!offDays[d.key]}
+            confirmed={staff?.confirmed && (staff.confirmed[d.key] ?? [])}
             ng={ngMap[d.dow] || []}
             prevKey={i > 0 ? days[i - 1].key : null}
             prevBars={i > 0 ? shifts[days[i - 1].key] || [] : []}
@@ -161,6 +164,7 @@ export default function App({ staff }: { staff?: StaffSlots }) {
 
       <ul className="legend" aria-label="凡例">
         <li><i className="legend__bar" />希望</li>
+        {staff?.confirmed && <li><i className="legend__fixed" />確定シフト</li>}
         <li><i className="legend__ng" />固定予定</li>
         <li><i className="legend__warn" />固定予定と重なり</li>
         <li><i className="legend__night" />22:00〜 深夜帯</li>

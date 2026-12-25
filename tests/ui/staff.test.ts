@@ -160,3 +160,41 @@ test('別の半月を見ただけでは保存しない．速く切り替えて�
   assert.equal(rev(), at);
   b.close();
 });
+
+test('希望と違う確定シフトは，表と時間軸に別の行・別の色で出る．自分の希望は変わらず，出し直しにも混ざらない', async () => {
+  const b = await open(s.base);
+  await b.login('102'); await b.see('提出');
+  const before = () => JSON.stringify([s.db.prepare("SELECT json FROM requests WHERE member_id = '102' ORDER BY period_id").all(), s.db.prepare("SELECT json FROM drafts WHERE member_id = '102'").all()]);
+  const at = before();
+  assert.equal(b.all('.tl__fixed').length + b.all('.paper__fixed').length, 0, '公開前の半月には出ない');
+  await b.click('前の半月'); await b.see('シフト希望と確定');
+  const prev = shiftHalf(target, -1), id = periodId(prev), pd = periodDays(prev);
+  const get = (t: string) => JSON.parse((s.db.prepare(`SELECT json FROM ${t} WHERE period_id = ? AND member_id = '102'`).get(id) as any).json);
+  const want = get('requests').shifts, fixed = get('published');
+  const hm = (r: number[]) => r.map(m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')).join('–');
+  let diff = 0, out = 0;
+  pd.forEach((d, i) => {
+    const paper = b.all('.paper__row')[i], row = b.all('.tl__row')[i];
+    assert.equal(paper.querySelector('.paper__time')!.textContent, want[d.key] ? hm(want[d.key][0]) : '－', '希望はそのまま');
+    assert.equal(row.querySelectorAll('.tl__bar').length, want[d.key] ? 1 : 0);
+    assert.equal(row.querySelectorAll('.tl__fixed').length, fixed[d.key] ? 1 : 0);
+    assert.equal(paper.querySelector('.paper__ftime')?.textContent, fixed[d.key] ? hm(fixed[d.key][0]) : want[d.key] ? 'シフトなし' : undefined);
+    if (fixed[d.key] && hm(fixed[d.key][0]) !== hm(want[d.key][0])) diff++;
+    if (want[d.key] && !fixed[d.key]) out++;
+  });
+  assert.ok(diff && out, '見本に，違う日と入らなかった日がある');
+  assert.ok(!b.all('.plain')[0].textContent!.includes('確定'), '提出用テキストは希望だけ');
+  await new Promise(r => setTimeout(r, 800));
+  assert.equal(before(), at, '見ただけで，提出も下書きも変わらない');
+
+  // 締切を延ばして出し直しても，送られるのは希望だけ
+  s.db.prepare('UPDATE periods SET deadline = ? WHERE id = ?').run(Date.now() + 3_600_000, id);
+  b.w.dispatchEvent(new b.w.Event('focus')); await b.see('まで出し直せます');
+  const free = pd.findIndex(d => !want[d.key] && !b.all('.tl__row')[pd.indexOf(d)].classList.contains('is-off'));
+  await b.drag(track(b, free), HM(10), HM(12));
+  await b.click('出し直す'); await b.see('まで出し直せます');
+  assert.deepEqual(get('requests').shifts, { ...want, [pd[free].key]: [[HM(10), HM(12)]] });
+  assert.deepEqual(get('published'), fixed);
+  assert.deepEqual(b.errors, []);
+  b.close();
+});
