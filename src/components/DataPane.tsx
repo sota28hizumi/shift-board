@@ -8,10 +8,11 @@ import { Icon } from './icons';
 interface Props {
   json: string;
   period: Period;
+  lead?: string;
   onLoad: (text: string) => string | null;   // 失敗時はエラーメッセージ
 }
 
-export function DataPane({ json, period, onLoad }: Props) {
+export function DataPane({ json, period, lead, onLoad }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; err: boolean }>({ text: '', err: false });
   const fileRef = useRef<HTMLInputElement>(null);
@@ -27,7 +28,7 @@ export function DataPane({ json, period, onLoad }: Props) {
       <summary className="pane__sum"><Icon name="data" />データの保存と復元</summary>
       <div className="pane__in">
         <p className="support">
-          入力内容はこの端末のブラウザに自動保存されます。機種変更やブラウザのデータ削除に備えて，ときどきファイルに書き出してください。
+          {lead ?? '入力内容はこの端末のブラウザに自動保存されます。機種変更やブラウザのデータ削除に備えて，ときどきファイルに書き出してください。'}
           Artifact 版でコピーした JSON も，下の欄に貼り付けて読み込めます。
         </p>
         <div className="btn-row">

@@ -3,6 +3,7 @@ import type { Bar, Day, PayInput, Period } from './types.ts';
 import { SHOP } from './constants.ts';
 import { otherHalf, periodDays } from './period.ts';
 import { barMinutes } from './shifts.ts';
+import { toBars, type DayRanges } from './roster.ts';
 
 type Shifts = Record<string, Bar[]>;
 type Off = Record<string, boolean>;
@@ -67,4 +68,11 @@ export function calcMoney(days: Day[], shifts: Shifts, offDays: Off, pay: PayInp
     normal, night, workDays, base, extra, fare, unit, other, monthDays, monthFare, eligible,
     capped: eligible && cap > 0 && rawMonth > cap, total: Math.round(base + extra + fare),
   };
+}
+
+/** 出した希望や確定シフト（時間帯だけのデータ）から見込みを計算する．other は同じ月のもう半分の出勤日数 */
+export function moneyOf(days: Day[], ranges: DayRanges, pay: PayInput, other: number): Money {
+  const shifts: Shifts = {};
+  days.forEach(d => { shifts[d.key] = toBars(ranges[d.key]); });
+  return calcMoney(days, shifts, {}, pay, other);
 }

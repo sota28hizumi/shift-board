@@ -1,6 +1,7 @@
 // 日付行をタップすると開く拡大編集パネル．30分単位で正確に指定する．
 import type { Bar, Day, Period } from '../core/types';
 import type { NgRange } from '../core/shifts';
+import type { Range } from '../core/roster';
 import { DOW, SHOP } from '../core/constants';
 import { fmtH, toHM, uid } from '../core/time';
 import { TimeSelect } from './TimeSelect';
@@ -16,9 +17,10 @@ interface Props {
   onSetBars: (bars: Bar[]) => void;
   onToggleOff: () => void;
   onClose: () => void;
+  confirmed?: Range[];
 }
 
-export function DayPanel({ period, day: d, bars, off, ng, prevKey, prevBars, onSetBars, onToggleOff, onClose }: Props) {
+export function DayPanel({ period, day: d, bars, off, ng, prevKey, prevBars, onSetBars, onToggleOff, onClose, confirmed }: Props) {
   const { open, close, step } = SHOP;
 
   const addBar = () => {
@@ -37,6 +39,11 @@ export function DayPanel({ period, day: d, bars, off, ng, prevKey, prevBars, onS
           <span>終日NG</span>
         </label>
       </div>
+
+      {confirmed && (
+        <p className="dp__fixed">確定シフト：{confirmed.length ? confirmed.map(([s, e]) => toHM(s) + '–' + toHM(e)).join('、') : 'なし'}
+          <small>下で選ぶのは希望です。確定シフトは変わりません。</small></p>
+      )}
 
       {ng.length > 0 && (
         <p className="dp__hint">固定予定：{ng.map(n => toHM(n.s) + '–' + toHM(n.e) + (n.label ? '（' + n.label + '）' : '')).join('、')}</p>
