@@ -1,8 +1,8 @@
 // 提出用サマリーの行とプレーンテキスト．
-import type { Bar, Day, Period } from './types';
-import { DOW } from './constants';
-import { fmtH, toHM } from './time';
-import { barMinutes } from './shifts';
+import type { Bar, Day, Period } from './types.ts';
+import { DOW } from './constants.ts';
+import { fmtH, toHM } from './time.ts';
+import { barMinutes } from './shifts.ts';
 
 export interface SummaryRow {
   d: Day;

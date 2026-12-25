@@ -1,5 +1,5 @@
 // 店舗・運用の定数．UI からもロジックからもここだけを参照する．
-import type { FixedNg, PayInput } from './types';
+import type { FixedNg, PayInput } from './types.ts';
 
 export const SHOP = {
   open: 6 * 60 + 30,       // シフト受付開始 6:30
