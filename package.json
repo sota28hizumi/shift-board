@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
-    "test": "node --disable-warning=ExperimentalWarning --test \"server/tests/*.test.ts\"",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-force-exit \"server/tests/*.test.ts\"",
     "start": "vite build && node --disable-warning=ExperimentalWarning server/main.ts",
     "start:lan": "vite build && node --disable-warning=ExperimentalWarning server/main.ts --lan",
     "demo": "vite build && node --disable-warning=ExperimentalWarning server/main.ts --demo",

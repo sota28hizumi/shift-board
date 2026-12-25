@@ -22,7 +22,8 @@ const { values: a } = parseArgs({ options: {
 const home = process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'share');
 const dbPath = a.db ?? join(home, 'shift-board', a.demo ? 'demo.sqlite' : 'shift-board.sqlite');
 if (a.reset) {
-  if (!a.demo) { console.error('--reset は --demo と一緒のときだけ使えます．'); process.exit(1); }
+  // 本物のデータを消さないよう，消すのは決まった場所の見本だけ
+  if (!a.demo || a.db) { console.error('--reset は --demo だけのときに使えます（--db とは一緒に使えません）．'); process.exit(1); }
   for (const s of ['', '-wal', '-shm']) rmSync(dbPath + s, { force: true });
 }
 

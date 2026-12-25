@@ -3,7 +3,9 @@ import type { DB } from './db.ts';
 import { tx } from './db.ts';
 import { hashPin } from './auth.ts';
 import { defaultPeriod, isWeekendLike, periodDays, shiftHalf } from '../src/core/period.ts';
-import { periodId, type DayRanges, type Range } from '../src/core/roster.ts';
+import { periodId, toBars, type DayRanges, type Range } from '../src/core/roster.ts';
+import { initialState, serialize } from '../src/core/schema.ts';
+import type { AppState } from '../src/core/types.ts';
 
 export const DEMO_PIN = '246810';
 const STAFF: [string, string][] = [
@@ -34,6 +36,8 @@ export async function seedDemo(db: DB, now: number) {
 
     const request = db.prepare('INSERT INTO requests VALUES (?, ?, ?, ?)');
     const assign = db.prepare('INSERT INTO assignments VALUES (?, ?, ?, ?)');
+    // 提出した人は，入力画面にも同じ内容が残っている
+    const drafts: Record<string, AppState> = {};
     const publish = db.prepare('INSERT INTO published VALUES (?, ?, ?)');
     for (const [pid, p, ids] of [
       [periodId(target), target, ['102', '103', '104']],            // 101 と 105 は未提出
@@ -47,6 +51,9 @@ export async function seedDemo(db: DB, now: number) {
           if ((i + n * 2) % 7 === 5) offDays.push(d.key);
           else if (r && (i + n) % 3 !== 2) shifts[d.key] = [r];
         });
+        const draft = drafts[id] ??= { ...initialState(new Date(now)), fixedNg: [] };
+        Object.keys(shifts).forEach(k => { draft.shifts[k] = toBars(shifts[k]); });
+        offDays.forEach(k => { draft.offDays[k] = true; });
         request.run(pid, id, JSON.stringify({ shifts, offDays }), now - (n + 1) * 5 * 60 * 60 * 1000 - (p === before ? 6 * day : 0));
         if (p === before) {
           Object.keys(shifts).forEach(k => assign.run(pid, id, k, JSON.stringify(shifts[k])));
@@ -54,6 +61,8 @@ export async function seedDemo(db: DB, now: number) {
         }
       });
     }
+    const save = db.prepare('INSERT INTO drafts VALUES (?, ?, 1)');
+    Object.keys(drafts).forEach(id => save.run(id, serialize(drafts[id])));
   });
 }
 

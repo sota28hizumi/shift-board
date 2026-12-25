@@ -71,3 +71,12 @@ test('一番上の画面はログイン前でも開き，存在しないパス�
   assert.equal((await s.client().login('S01', PIN.boss)).status, 200);
   s.stop();
 });
+
+test('別のタブで人が入れ替わったら，前の人の画面からは保存も提出もできない', async () => {
+  const s = await shop();
+  const as = { 'X-Member': '101' };
+  assert.equal((await s.b.send('PUT', '/api/me/draft', { json: '{"version":3}', rev: 0 }, as)).status, 401);
+  assert.equal((await s.b.send('PUT', `/api/me/periods/${PID}/request`, req(1020, 1320), as)).status, 401);
+  assert.equal((await s.b.get('/api/me/draft')).body.json, null);
+  s.stop();
+});

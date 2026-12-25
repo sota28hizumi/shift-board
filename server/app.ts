@@ -87,10 +87,9 @@ export function createApp(opt: AppOptions): RequestListener {
     return out;
   };
   const putAssignment = (pid: string, mid: string, day: string, ranges: Range[]) => {
-    if (ranges.length) {
-      db.prepare(`INSERT INTO assignments VALUES (?, ?, ?, ?)
-        ON CONFLICT(period_id, member_id, day) DO UPDATE SET json = excluded.json`).run(pid, mid, day, JSON.stringify(ranges));
-    } else db.prepare('DELETE FROM assignments WHERE period_id = ? AND member_id = ? AND day = ?').run(pid, mid, day);
+    // 空の行も残す．「外した日」と「まだ触っていない日」を区別し，まとめて入れるときに外した日を復活させない
+    db.prepare(`INSERT INTO assignments VALUES (?, ?, ?, ?)
+      ON CONFLICT(period_id, member_id, day) DO UPDATE SET json = excluded.json`).run(pid, mid, day, JSON.stringify(ranges));
   };
 
   /** 最初の社員は，サーバーを動かしている PC の画面からだけ作れる */
@@ -187,7 +186,10 @@ export function createApp(opt: AppOptions): RequestListener {
       let json: string;
       try { json = serialize(deserialize(String(c.body.json))); } catch { throw bad('保存する内容を読めませんでした．'); }
       return tx(db, () => {
-        const cur = (db.prepare('SELECT rev FROM drafts WHERE member_id = ?').get(c.me.id) as { rev: number } | undefined)?.rev ?? 0;
+        const old = db.prepare('SELECT json, rev FROM drafts WHERE member_id = ?').get(c.me.id) as { json: string; rev: number } | undefined;
+        const cur = old?.rev ?? 0;
+        // 保存できたのに返事が届かず，同じ内容が送り直されたとき
+        if (old?.json === json) return { rev: cur };
         // 別の端末で先に保存されていたら上書きしない
         if (c.body.rev !== cur) throw new HttpError(409, 'conflict', '別の端末で入力が更新されています．');
         db.prepare(`INSERT INTO drafts VALUES (?, ?, ?)
@@ -285,7 +287,7 @@ export function createApp(opt: AppOptions): RequestListener {
       putAssignment(pid, mid, day, r);
       return { ranges: r };
     }],
-    // まだ何も入れていない日に，提出された希望をそのまま入れる
+    // まだ触っていない日に，提出された希望をそのまま入れる
     ['POST', /^\/api\/periods\/([^/]+)\/fill$/, 'manager', c => {
       const pid = c.args[0];
       needPeriod(pid);
@@ -305,7 +307,10 @@ export function createApp(opt: AppOptions): RequestListener {
       tx(db, () => {
         db.prepare('DELETE FROM published WHERE period_id = ?').run(pid);
         const all = assignmentsOf(pid);
-        for (const mid of Object.keys(all)) db.prepare('INSERT INTO published VALUES (?, ?, ?)').run(pid, mid, JSON.stringify(all[mid]));
+        for (const mid of Object.keys(all)) {
+          const work = Object.fromEntries(Object.entries(all[mid]).filter(([, r]) => r.length));
+          db.prepare('INSERT INTO published VALUES (?, ?, ?)').run(pid, mid, JSON.stringify(work));
+        }
         db.prepare('UPDATE periods SET published_at = ? WHERE id = ?').run(c.now, pid);
       });
       return board(pid);
@@ -335,6 +340,9 @@ export function createApp(opt: AppOptions): RequestListener {
 
     const me = memberOf(db, cookie(req, COOKIE), now);
     if (access !== 'public') {
+      // 同じブラウザの別のタブで人が入れ替わっていたら，前の人の画面からの操作は受け付けない
+      const as = req.headers['x-member'];
+      if (me && as !== undefined && as !== me.id) throw new HttpError(401, 'login', '別の ID でログインし直されています．');
       if (!me) throw new HttpError(401, 'login', 'ログインしてください．');
       if (me.must_change && path !== '/api/pin') throw new HttpError(403, 'must_change', '先に暗証番号を変えてください．');
       if (access !== 'any' && me.role !== access) throw new HttpError(403, 'forbidden', 'この操作はできません．');

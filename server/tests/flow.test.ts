@@ -72,7 +72,7 @@ test('今までの保存データ（JSON）を取り込め，2台で同時に直
   assert.deepEqual(o.shifts, old.shifts);
   assert.deepEqual(o.offDays, old.offDays);
   assert.equal(o.target.hours, 40);
-  assert.equal((await s.a.put('/api/me/draft', { json: JSON.stringify(old), rev: 0 })).body.code, 'conflict');
+  assert.equal((await s.a.put('/api/me/draft', { json: JSON.stringify({ ...old, offDays: [] }), rev: 0 })).body.code, 'conflict');
   assert.equal((await s.a.put('/api/me/draft', { json: 'こわれた', rev: 1 })).status, 400);
   assert.equal((await s.a.get('/api/me/draft')).body.json, saved.json);
   s.stop();
@@ -102,4 +102,20 @@ test('共通ロジック', () => {
   const n = headcount([[[390, 450]], [[420, 480]]]);
   assert.deepEqual(n.slice(0, 4), [1, 2, 1, 0]);
   assert.ok(within([1080, 1200], [[1020, 1320]]) && !within([1000, 1200], [[1020, 1320]]));
+});
+
+test('外した日は「まとめて入れる」で復活しない．返事が届かず送り直した下書きは食い違いにしない', async () => {
+  const s = await shop();
+  await s.a.put(url, { shifts: { [D]: [[1020, 1320]], [E]: [[600, 900]] }, offDays: [] });
+  await s.boss.post(`/api/periods/${PID}/fill`);
+  await s.boss.put(`/api/periods/${PID}/assignments/101/${D}`, { ranges: [] });
+  const b = (await s.boss.post(`/api/periods/${PID}/fill`)).body;
+  assert.deepEqual(b.assignments['101'][D], []);
+  await s.boss.post(`/api/periods/${PID}/publish`);
+  assert.deepEqual((await s.a.get(`/api/me/periods/${PID}`)).body.confirmed.shifts, { [E]: [[600, 900]] });
+
+  const json = JSON.stringify({ version: 3, shifts: { [D]: [{ id: 'x', start: '17:00', end: '22:00' }] } });
+  assert.equal((await s.a.put('/api/me/draft', { json, rev: 0 })).body.rev, 1);
+  assert.equal((await s.a.put('/api/me/draft', { json, rev: 0 })).body.rev, 1);
+  s.stop();
 });
