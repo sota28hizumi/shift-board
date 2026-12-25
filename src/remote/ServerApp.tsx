@@ -1,18 +1,30 @@
 // サーバー版の入口．ログインの状態と役割で画面を分ける．
-import { useCallback, useEffect, useState } from 'react';
-import { api, message, type Me } from './api';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { api, message, setActingAs, type Me } from './api';
 import { ChangePin, Login, Setup, SetupElsewhere } from './Login';
 import { StaffApp } from './StaffApp';
 import { ManagerApp } from './ManagerApp';
 
-export interface AccountActions { me: Me; onLogout: () => void; onChangePin: () => void; onExpired: () => void }
+export interface AccountActions {
+  me: Me;
+  onLogout: (discard?: boolean) => void;
+  /** ログアウトを止めている理由 */
+  stuck: '' | 'busy' | 'unsaved' | 'failed';
+  onChangePin: () => void;
+  onExpired: () => void;
+  /** 画面を離れる前に，たまっている入力を保存する．保存しきれたら true */
+  settle: MutableRefObject<(() => Promise<boolean>) | null>;
+}
 
 export function ServerApp() {
   const [me, setMe] = useState<Me | null>(null);
   const [view, setView] = useState<'loading' | 'error' | 'setup' | 'elsewhere' | 'login' | 'pin' | 'app'>('loading');
   const [err, setErr] = useState('');
+  const [stuck, setStuck] = useState<AccountActions['stuck']>('');
+  const settle = useRef<(() => Promise<boolean>) | null>(null);
 
-  const enter = useCallback((m: Me) => { setMe(m); setView(m.mustChange ? 'pin' : 'app'); }, []);
+  const leave = useCallback(() => { setActingAs(null); setMe(null); setStuck(''); setView('login'); }, []);
+  const enter = useCallback((m: Me) => { setActingAs(m.id); setStuck(''); setMe(m); setView(m.mustChange ? 'pin' : 'app'); }, []);
   const load = useCallback(async () => {
     setView('loading');
     try {
@@ -35,9 +47,15 @@ export function ServerApp() {
 
   const account: AccountActions = {
     me,
-    onLogout: () => { api.logout().catch(() => { /* つながらなくても画面は閉じる */ }).finally(() => { setMe(null); setView('login'); }); },
-    onChangePin: () => setView('pin'),
-    onExpired: () => { setMe(null); setView('login'); },
+    stuck, settle,
+    onLogout: async discard => {
+      setStuck('busy');
+      if (!discard && settle.current && !await settle.current()) { setStuck('unsaved'); return; }
+      // つながらないまま画面だけ閉じると，ログインが残ったまま次の人に渡ってしまう
+      try { await api.logout(); leave(); } catch { setStuck('failed'); }
+    },
+    onChangePin: async () => { await settle.current?.(); setView('pin'); },
+    onExpired: leave,
   };
   return me.role === 'manager' ? <ManagerApp key={me.id} account={account} /> : <StaffApp key={me.id} account={account} />;
 }
@@ -47,7 +65,12 @@ export function AccountMenu({ account }: { account: AccountActions }) {
     <div className="account">
       <span className="account__name">{account.me.name}<small>{account.me.id}</small></span>
       <button type="button" className="btn btn--text" onClick={account.onChangePin}>暗証番号を変える</button>
-      <button type="button" className="btn btn--text" onClick={account.onLogout}>ログアウト</button>
+      <button type="button" className="btn btn--text" disabled={account.stuck === 'busy'} onClick={() => account.onLogout()}>ログアウト</button>
+      {account.stuck === 'unsaved' && (
+        <p className="account__stuck" role="alert">まだ保存できていない入力があります。電波を確かめてもう一度押すか，
+          <button type="button" className="btn btn--text" onClick={() => account.onLogout(true)}>入力を捨ててログアウト</button></p>
+      )}
+      {account.stuck === 'failed' && <p className="account__stuck" role="alert">サーバーにつながらず，まだログアウトできていません。もう一度押してください。</p>}
     </div>
   );
 }

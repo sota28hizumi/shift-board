@@ -134,3 +134,29 @@ test('仮の暗証番号なら，まず変えてもらう．ログアウトで�
   await b.see('店から渡された ID');
   b.close();
 });
+
+test('入力してすぐログアウトしても保存される．つながらない間はログアウトしたことにしない', async () => {
+  const b = await open(s.base);
+  await b.login('101'); await b.see(periodLabel(target));
+  const free = b.all('.paper__time').findIndex(x => x.textContent === '－');
+  await b.drag(track(b, free), HM(7), HM(9));
+  b.online = false; await b.click('ログアウト');
+  await b.see('まだ保存できていない入力があります');
+  await b.click('入力を捨ててログアウト');
+  await b.see('まだログアウトできていません');
+  b.online = true; await b.click('ログアウト');
+  await b.see('店から渡された ID');
+  assert.ok((s.db.prepare("SELECT json FROM drafts WHERE member_id = '101'").get() as any).json.includes('"07:00"'));
+  b.close();
+});
+
+test('別の半月を見ただけでは保存しない．速く切り替えても表示が止まらない', async () => {
+  const b = await open(s.base);
+  await b.login('102'); await b.see('まで出し直せます');
+  const rev = () => (s.db.prepare("SELECT rev FROM drafts WHERE member_id = '102'").get() as any).rev, at = rev();
+  await b.click('次の半月'); await b.click('前の半月');
+  await b.see('まで出し直せます');
+  await new Promise(r => setTimeout(r, 800));
+  assert.equal(rev(), at);
+  b.close();
+});

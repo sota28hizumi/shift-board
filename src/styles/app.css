@@ -459,3 +459,4 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .fixed__total { margin-top: .5rem; font-family: var(--font-family-mono); font-weight: 700; }
 .app--staff .brand__sub { display: none; }
 @media (min-width: 48rem) { .app--staff .brand__sub { display: block; } }
+.account__stuck { flex: 1 0 100%; font-size: var(--font-size-14); font-weight: 700; color: var(--warn); text-align: right; }
